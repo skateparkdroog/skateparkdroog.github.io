@@ -7,6 +7,7 @@ from supa import schrijf
 
 SLEUTEL = os.environ.get("WINDY_SLEUTEL", "")
 STRAAL_KM = 8
+OVERSLAAN = {"1508623861"}  # haven aan het IJ: bijna alleen water
 NAT = ["a webcam photo of a wet street with shiny reflections after rain", "a webcam photo of wet pavement in the rain"]
 DROOG = ["a webcam photo of a dry street", "a webcam photo of dry pavement on a dry day"]
 GEEN = ["a webcam photo of only water or sky", "a webcam photo of an indoor room", "a blurry or black image"]
@@ -34,7 +35,7 @@ def main():
     beelden = []
     for cam in r.json()["webcams"]:
         try:
-            if not bruikbaar(cam, nu):
+            if str(cam["webcamId"]) in OVERSLAAN or not bruikbaar(cam, nu):
                 continue
             b = requests.get(cam["images"]["current"]["preview"], timeout=30)
             b.raise_for_status()
