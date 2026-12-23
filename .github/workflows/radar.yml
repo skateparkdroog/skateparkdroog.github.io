@@ -1,18 +1,19 @@
-name: Regenradar
+name: Regenradar en Schiphol
+# Haalt ongeveer elke twintig minuten de metingen op. GitHub start geplande taken soms uren te laat of helemaal niet,
+# daarom zet elke ronde zelf de volgende klaar. De planning hieronder is alleen de reserve.
 on:
-  schedule: [{ cron: '7,22,37,52 * * * *' }]
+  schedule: [{ cron: '11,41 * * * *' }]
   workflow_dispatch:
-permissions: { contents: read }
+permissions: { contents: read, actions: write }
 concurrency: radar
 jobs:
-  radar:
+  meten:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - id: sleutel
         run: echo "er=${{ secrets.KNMI_SLEUTEL != '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        if: steps.sleutel.outputs.er == 'true'
       - uses: actions/setup-python@v5
         if: steps.sleutel.outputs.er == 'true'
         with: { python-version: '3.12' }
@@ -24,3 +25,23 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_GEHEIM: ${{ secrets.SUPABASE_GEHEIM }}
           KNMI_SLEUTEL: ${{ secrets.KNMI_SLEUTEL }}
+      - name: Webcams en leren op tijd starten
+        if: ${{ !cancelled() }}
+        run: bash verzamelaar/wekker.sh
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+  volgende:
+    needs: meten
+    if: ${{ !cancelled() && github.ref_name == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # De omgeving "pauze" wacht achttien minuten zonder een computer bezet te houden.
+    environment: { name: pauze, deployment: false }
+    steps:
+      - name: Volgende ronde klaarzetten
+        run: |
+          # Staat de pauze niet ingesteld, dan wachten we hier. Zo kan het nooit op hol slaan.
+          begin=$(date -d "$(gh run view "$GITHUB_RUN_ID" --json startedAt -q .startedAt)" +%s)
+          wacht=$(( begin + 1080 - $(date +%s) ))
+          if [ "$wacht" -gt 0 ]; then sleep "$wacht"; fi
+          gh workflow run radar.yml
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
