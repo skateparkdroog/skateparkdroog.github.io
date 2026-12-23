@@ -1,0 +1,23 @@
+name: Leren
+on:
+  schedule: [{ cron: '23 2 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: leren
+jobs:
+  leren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node verzamelaar/leer.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_GEHEIM: ${{ secrets.SUPABASE_GEHEIM }}
+      - run: |
+          git config user.name "skatepark-model"
+          git config user.email "actions@users.noreply.github.com"
+          git add logboek.csv
+          git commit -m "Logboek bijgewerkt" && git push || echo "niets nieuws"
