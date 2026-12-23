@@ -52,7 +52,8 @@ test('webcams beslissen alleen bij twijfel', () => {
 test('radar gaat boven modelregen', () => {
   const u = M.metMetingen(maak(() => ({ regen: 0.5 })), { radar: [{ t: nu, mm: 0, n: 12 }, { t: nu - 3600, mm: 3, n: 4 }], nowcast: { t: nu, mm: Array(24).fill(0) } }, nu + 60);
   const op = t => u.find(x => x.t === t).regen;
-  assert.equal(op(nu), 0); assert.equal(op(nu - 3600), 0.5); assert.equal(op(nu + 3600), 0); assert.equal(op(nu + 3 * 3600), 0.5);
+  assert.equal(op(nu), 0); assert.ok(Math.abs(op(nu - 3600) - (3 + 0.5 * 8 / 12)) < 1e-9); // half gemeten uur: gemeten deel plus de rest uit het weermodel
+  assert.equal(op(nu + 3600), 0); assert.equal(op(nu + 3 * 3600), 0.5);
 });
 const schiphol = (t, mm, n = 6) => ({ t, n, mm, T: 8, dauw: 7, rv: 94, wind: 20, straling: 40, wolk: 100 });
 test('Schiphol gaat boven het weermodel, ook voor temperatuur en vocht', () => {
@@ -145,4 +146,16 @@ test('zonder regen wint één verse melding altijd, wat het model ook dacht', ()
     const v = M.voorspel({ uren: maak(h => ({ regen: h === -2 ? r : 0 })), nu, meldingen: [{ t: nu - 5, stand, wie: 'a' }] });
     assert.equal(v.stand, stand, `${stand} bij ${r}`); assert.ok(v.gemeld);
   }
+});
+test('een bui blijft meetellen als het uur net voorbij is maar de laatste radarbeelden nog komen', () => {
+  const d = { radar: [{ t: nu, mm: 1.8, n: 9, s: 1, sn: 9 }], station: [schiphol(nu, 0.5, 4)], nowcast: { t: nu - 900, mm: Array(24).fill(0) } };
+  for (const min of [-5, 1, 7, 20]) assert.equal(M.metMetingen(maak(), d, nu + min * 60).find(u => u.t === nu).regen, 1.8, min + ' min');
+  // ook als het ophalen al langer stilligt gaat gemeten regen niet verloren
+  assert.equal(M.metMetingen(maak(), d, nu + 7200).find(u => u.t === nu).regen, 1.8);
+});
+test('de webcam telt niet mee in het donker', () => {
+  const nacht = Date.parse('2026-12-23T19:45+01:00') / 1000, dag = Date.parse('2026-12-23T12:30+01:00') / 1000;
+  assert.ok(!M.lichtGenoeg(nacht)); assert.ok(M.lichtGenoeg(dag)); assert.ok(M.lichtGenoeg(Date.parse('2026-06-21T21:00+02:00') / 1000));
+  const op = (t, webcam) => M.voorspel({ uren: natWeer, nu: t, meldingen: [], webcam }).w;
+  assert.equal(op(nacht, { t: nacht, kans: 0.05 }), op(nacht, null));
 });
