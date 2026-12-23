@@ -28,6 +28,7 @@ export function zonshoogte(t) {
 }
 
 const zonCache = new Map(); // zelfde uur, zelfde zon: scheelt veel rekenwerk bij het leren
+export const lichtGenoeg = t => zonshoogte(t) > 3; // in het donker lijkt een natte straat op een webcam al snel droog
 function hogeZon(t) {
   if (!zonCache.has(t)) zonCache.set(t, zonshoogte(t - 1800) > 12);
   return zonCache.get(t);
@@ -123,20 +124,23 @@ export function metMetingen(uren, { radar = [], station = [], nowcast = null } =
   // Meet Schiphol regen die de radar daar niet ziet, dan is het motregen. Die valt meestal ook in de stad.
   const motregen = (r, s) => (s && r?.sn && r.s < 0.05 ? Math.min(0.3, s.mm) : 0);
   const laatste = station.at(-1), motregentNu = laatste && laatste.t > nu - 3600 && motregen(R.get(laatste.t), laatste) > 0;
+  // Regen in een uur dat nog niet helemaal gemeten is: gemeten door radar, verwacht door radar, en de rest uit het weermodel.
+  const aangevuld = (u, r, s) => {
+    const van = u.t - 3600; let mm = r ? r.mm + motregen(r, s) : 0, gedekt = r ? r.n : 0;
+    nowcast.mm.forEach((x, i) => { const e = nowcast.t + 300 * (i + 1); if (e > van && e <= u.t) { mm += x; gedekt++; } });
+    mm += u.regen * Math.max(0, 1 - gedekt / 12);
+    return motregentNu && gedekt ? Math.max(mm, u.regen) : mm;
+  };
   return uren.map(u => {
     const r = R.get(u.t), s = S.get(u.t);
     if (u.t <= nu) {
       const v = s?.n >= 3 ? { ...u, ...Object.fromEntries(['T', 'dauw', 'rv', 'wind', 'wolk'].filter(k => s[k] != null).map(k => [k, s[k]])), ...(s.straling != null ? licht(s.straling, u.t) : {}) } : u;
       if (r?.n >= 10) return { ...v, regen: r.mm + motregen(r, s) };
-      return s?.n >= 5 ? { ...v, regen: s.mm } : v;
+      if (vers && u.t > nowcast.t) return { ...v, regen: aangevuld(u, r, s) }; // net voorbij, de laatste metingen komen nog
+      if (s?.n >= 5) return { ...v, regen: s.mm };
+      return r ? { ...v, regen: r.mm + motregen(r, s) + u.regen * (1 - r.n / 12) } : v;
     }
-    if (vers) {
-      // stukken van dit uur: gemeten door radar, verwacht door radar, en de rest uit het weermodel
-      const van = u.t - 3600; let mm = r ? r.mm + motregen(r, s) : 0, gedekt = r ? r.n : 0;
-      nowcast.mm.forEach((x, i) => { const e = nowcast.t + 300 * (i + 1); if (e > van && e <= u.t) { mm += x; gedekt++; } });
-      mm += u.regen * Math.max(0, 1 - gedekt / 12);
-      return { ...u, regen: motregentNu && gedekt ? Math.max(mm, u.regen) : mm };
-    }
+    if (vers) return { ...u, regen: aangevuld(u, r, s) };
     return s ? { ...u, regen: s.mm + u.regen * Math.max(0, 1 - s.n / 6) } : u;
   });
 }
@@ -162,7 +166,7 @@ export function voorspel({ uren, nu, params = START, meldingen = [], webcam = nu
   const s = basis(rij.length, nu), verseMelding = rij.length && nu - rij.at(-1).t < 3600;
   if (regentNu && !verseMelding) s.w = Math.max(s.w, 0.1);
   let stand = standVan(s.w);
-  if (webcam && nu - webcam.t < 5400 && !verseMelding) {
+  if (webcam && nu - webcam.t < 5400 && !verseMelding && lichtGenoeg(webcam.t)) {
     const k = kansen(s.w, regentNu);
     for (const z of STANDEN) k[z] *= webcam.kans * webcamTabel[z] + (1 - webcam.kans) * (1 - webcamTabel[z]);
     const uit = beste(norm(k));

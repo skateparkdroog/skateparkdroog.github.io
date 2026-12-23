@@ -94,14 +94,14 @@ h2:focus{outline:0}
 <p class="bron">Check altijd zelf het beton.<br><span lang="en">Always check the concrete yourself.</span><br>Weer: <a href="https://open-meteo.com/">Open-Meteo</a> en <a href="https://dataplatform.knmi.nl/">KNMI</a>. Webcams: <a href="https://www.windy.com/webcams">Windy</a>.</p>
 </section>
 <script type="module">
-import { voorspelSamen, week, weerUrl, uitOpenMeteo, metMetingen, MODELLEN, START, WEBCAM_START } from './model.js?v=2'; // ophogen als model.js verandert, anders blijft de oude in het geheugen van de browser
+import { voorspelSamen, week, weerUrl, uitOpenMeteo, metMetingen, MODELLEN, START, WEBCAM_START } from './model.js?v=3'; // ophogen als model.js verandert, anders blijft de oude in het geheugen van de browser
 import { SUPABASE_URL, SUPABASE_SLEUTEL } from './instellingen.js';
 const $ = id => document.getElementById(id), gedeeld = !!(SUPABASE_URL && SUPABASE_SLEUTEL);
 const WOORD = { droog: ['Droog', 'Dry'], vochtig: ['Vochtig', 'Damp'], nat: ['Nat', 'Wet'] };
 const bewaar = { lees(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, zet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 let apparaat = bewaar.lees('apparaat'); if (!apparaat) bewaar.zet('apparaat', apparaat = uuid());
-let weer = null, deel = null, mijn = bewaar.lees('melding');
+let weer = null, deel = null, opnieuw = 0, mijn = bewaar.lees('melding');
 const seconden = () => Date.now() / 1000;
 
 // Nederlands met de Engelse vertaling er klein bij.
@@ -148,7 +148,7 @@ function teken() {
 
 // Alle weermodellen in één keer. Lukt dat niet, dan rekent de site verder met alleen het standaardmodel.
 async function haalWeer() {
-  const haal = async modellen => { const r = await fetch(weerUrl(4, 8, modellen), { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  const haal = async modellen => { const r = await fetch(weerUrl(4, 9, modellen), { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
   try {
     const j = await haal(MODELLEN), alle = MODELLEN.map(m => uitOpenMeteo(j, m)).filter(uren => uren.length > 150);
     if (alle.length > 1) return alle;
@@ -165,7 +165,7 @@ async function laad() {
   if (!weer) {
     $('woord').textContent = 'Geen weer'; $('woord-en').textContent = 'No weather data'; $('sub').hidden = false;
     zet($('sub'), 'De weerdata is even niet bereikbaar. We proberen het over een minuut opnieuw.', 'Weather data is unavailable right now. Trying again in a minute.');
-    $('dagen').replaceChildren(zet(document.createElement('p'), 'Nu niet beschikbaar.', 'Not available right now.')); setTimeout(laad, 60e3);
+    $('dagen').replaceChildren(zet(document.createElement('p'), 'Nu niet beschikbaar.', 'Not available right now.')); clearTimeout(opnieuw); opnieuw = setTimeout(laad, 60e3);
   }
   teken();
 }
