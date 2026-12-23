@@ -38,8 +38,9 @@ def pixel(h):
     """Rij en kolom van het park, uit de kaartgegevens in het bestand zelf."""
     g = h["geographic"].attrs
     p = re.sub(r"\s(?=y_0)", " +", tekst(h["geographic/map_projection"].attrs["projection_proj4_params"]))
-    p = p.replace("+a=6378.14 ", "+a=6378140 ").replace("+b=6356.75 ", "+b=6356750 ")
-    x, y = (v / 1000 for v in Proj(p)(LON, LAT))
+    # KNMI geeft de aardstraal soms in km en soms in m; de kaart zelf is in km.
+    km = 1 if float(re.search(r"\+a=([\d.]+)", p)[1]) < 100000 else 1000
+    x, y = (v / km for v in Proj(p)(LON, LAT))
     kol = int(x / getal(g["geo_pixel_size_x"]) - getal(g["geo_column_offset"]))
     rij = int(y / getal(g["geo_pixel_size_y"]) - getal(g["geo_row_offset"]))
     if not (0 <= rij < getal(g["geo_number_rows"]) and 0 <= kol < getal(g["geo_number_columns"])):
