@@ -1,7 +1,7 @@
 // Draait elke nacht: bewaart het weer bij elke melding en laat het model bijleren.
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { START, WEBCAM_START, weerUrl, uitOpenMeteo, metMetingen, waterOp, standVan, leer, leerWebcam } from '../model.js';
+import { START, WEBCAM_START, weerUrl, uitOpenMeteo, metMetingen, waterOp, standVan, leer, leerWebcam, lichtGenoeg } from '../model.js';
 
 const BASIS = (process.env.SUPABASE_URL ?? '').replace(/\/$/, ''), GEHEIM = process.env.SUPABASE_GEHEIM ?? '';
 const kop = { apikey: GEHEIM, 'Content-Type': 'application/json', ...(GEHEIM.startsWith('eyJ') ? { Authorization: 'Bearer ' + GEHEIM } : {}) };
@@ -63,7 +63,7 @@ async function main() {
   // 3. Leer hoeveel de webcams over het park zeggen.
   const cams = await db(`webcams?select=tijd,kans_nat&tijd=gte.${iso(nu - 120 * 86400)}&order=tijd.desc&limit=1000`);
   const paren = rijen.flatMap(m => {
-    const x = cams.filter(c => Math.abs(sec(c.tijd) - sec(m.tijd)) < 3600).map(c => c.kans_nat).sort((a, b) => a - b);
+    const x = cams.filter(c => lichtGenoeg(sec(c.tijd)) && Math.abs(sec(c.tijd) - sec(m.tijd)) < 3600).map(c => c.kans_nat).sort((a, b) => a - b);
     return x.length ? [{ stand: m.stand, kans: x[x.length >> 1] }] : [];
   });
   const webcam = leerWebcam(paren), goed = rijen.filter(m => m.voorspeld === m.stand).length;
