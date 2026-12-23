@@ -17,39 +17,54 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--beton);color:#171612;font:16px/1.4 Archivo,Arial,sans-serif;overflow-x:clip}
 p,h1,h2{margin:0}
+[lang=en]{font-size:13px;font-weight:450;letter-spacing:0;opacity:.78}
 .k{width:100%;max-width:480px;margin-inline:auto;padding-inline:24px}
+.naast{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}
 #nu{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink)}
-#park{padding-top:32px;font-size:18px;font-weight:600}
-#midden{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding-block:20px}
+#midden{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding-block:20px}
+#zin{font-size:18px;font-weight:600;line-height:1.35}
 h1{--w:min(100vw,480px);font-size:calc(var(--w)*.13);font-weight:850;line-height:.95;letter-spacing:-.03em;white-space:nowrap}
-[data-stand=droog] h1{font-size:calc(var(--w)*.277)}
-[data-stand=vochtig] h1{font-size:calc(var(--w)*.22)}
-[data-stand=nat] h1{font-size:calc(var(--w)*.456)}
+[data-stand=droog] h1{font-size:calc(var(--w)*.277);margin-left:-.08em}
+[data-stand=vochtig] h1{font-size:calc(var(--w)*.22);margin-left:-.02em}
+[data-stand=nat] h1{font-size:calc(var(--w)*.456);font-size:min(calc(var(--w)*.456),27svh);margin-left:-.07em}
+#woord-en{font-size:16px;line-height:1.3}
 #sub{font-size:19px;line-height:1.35}
 #ramp{display:block;width:390px;height:150px;margin:0 auto;overflow:visible;flex:none}
 #meld{background:var(--beton);color:#171612;flex:none}
 #meld .k{height:174px;padding-top:20px;position:relative}
 #vraag{font-size:18px;font-weight:600;line-height:1.3;margin-bottom:14px}
 #knoppen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-button{height:60px;width:100%;border:0;border-radius:10px;font:700 18px Archivo,Arial,sans-serif;cursor:pointer;color:#171612}
+button{height:60px;width:100%;padding:0;border:0;border-radius:10px;font:700 18px/1.15 Archivo,Arial,sans-serif;cursor:pointer;color:#171612}
 button:disabled{opacity:.6;cursor:wait}
 :focus-visible{outline:3px solid #171612;outline-offset:3px}
 .droog{background:#ffd034}.vochtig{background:#a9cfe0}.nat{background:#123c6c;color:#fff}
 .lijn{background:none;border:2px solid #171612}
-#pijl{position:absolute;left:calc(50% - 14px);bottom:14px}
+#pijl{position:absolute;left:calc(50% - 48px);bottom:0;width:96px;height:48px;display:flex;align-items:center;justify-content:center}
+.pijl{fill:none;stroke:#171612;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #week{padding-block:28px 40px;display:flex;flex-direction:column;gap:16px}
 h2{font-size:30px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
-.rij{display:grid;grid-template-columns:40px repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin-bottom:8px}
-.kop{font-size:15px;margin:0}
-.rij b{font-size:19px;font-weight:750}
-.rij span[class]{height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-weight:650}
+h2:focus{outline:0}
+.rij{display:grid;grid-template-columns:56px repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin-bottom:8px}
+.kop{font-size:15px;line-height:1.3;margin:0}
+.dag{font-size:19px;line-height:1.15;white-space:nowrap}
+.dag b{font-weight:750}
+.vak{height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;border-radius:10px;font-weight:650}
+#leer{display:flex;flex-direction:column;gap:6px;margin-top:-2px;color:inherit;text-decoration:none}
+#leer .op{display:flex;align-items:center;justify-content:space-between;font-size:19px;font-weight:750;line-height:1.25}
+#leer u{text-underline-offset:3px}
 .bron{font-size:14px}.bron a{color:inherit}
+/* Lage schermen: minder lucht, zodat de knoppen in beeld blijven */
+@media (max-height:680px){#midden{gap:8px;padding-block:12px 20px}#ramp{margin-top:-40px}}
 </style>
 </head>
 <body>
 <section id="nu">
-<p id="park" class="k">Skatepark Museumplein</p>
-<div id="midden" class="k"><h1 id="woord" aria-live="polite">Even kijken</h1><p id="sub" hidden></p></div>
+<div id="midden" class="k">
+<p id="zin">Skatepark Museumplein<span id="is" hidden><br><span id="is-nl">is waarschijnlijk</span> <span id="is-en" lang="en">is probably</span></span></p>
+<h1 id="woord" aria-live="polite">Even kijken</h1>
+<p id="woord-en" lang="en">Just a second</p>
+<p id="sub" class="naast" hidden></p>
+</div>
 <svg id="ramp" viewBox="0 0 390 150" aria-hidden="true">
 <path d="M-3000 118H238C300 118 334 84 338 22H3400V151H-3000Z" fill="#b9b4aa"/>
 <path d="M-3000 118H238C300 118 334 84 338 22" fill="none" style="stroke:var(--film);stroke-width:var(--dik)"/>
@@ -60,28 +75,38 @@ h2{font-size:30px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
 <g fill="#fff"><circle cx="82" cy="106" r="4"/><circle cx="158" cy="106" r="4"/></g>
 </svg>
 <div id="meld"><div class="k">
-<p id="vraag" aria-live="polite">Ben je er nu? Wat zie je?</p>
-<div id="knoppen"><button class="droog" data-stand="droog">Droog</button><button class="vochtig" data-stand="vochtig">Vochtig</button><button class="nat" data-stand="nat">Nat</button></div>
-<button id="wis" class="lijn" hidden>Ongedaan maken</button>
-<svg id="pijl" width="28" height="14" viewBox="0 0 28 14" aria-hidden="true"><path d="M3 3l11 8 11-8" fill="none" stroke="#171612" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<p id="vraag" class="naast" aria-live="polite">Ik ben er en het is… <span lang="en">I’m here and it’s…</span></p>
+<div id="knoppen"><button class="droog" data-stand="droog">Droog<br><span lang="en">Dry</span></button><button class="vochtig" data-stand="vochtig">Vochtig<br><span lang="en">Damp</span></button><button class="nat" data-stand="nat">Nat<br><span lang="en">Wet</span></button></div>
+<button id="wis" class="lijn" hidden>Ongedaan maken &nbsp;<span lang="en">Undo</span></button>
+<a id="pijl" href="#week" aria-label="Naar de komende 7 dagen"><svg class="pijl" width="28" height="14" viewBox="0 0 28 14" aria-hidden="true"><path d="M3 3l11 8 11-8"/></svg></a>
 </div></div>
 </section>
 <section id="week" class="k">
-<h2>Komende 7 dagen</h2>
-<div class="rij kop"><i></i><span>Ochtend</span><span>Middag</span><span>Avond</span></div>
-<div id="dagen"><p>De voorspelling wordt opgehaald.</p></div>
-<p>Hoe verder vooruit, hoe onzekerder.</p>
-<p class="bron">Dit is een schatting, voel dus altijd zelf aan het beton. Weer: <a href="https://open-meteo.com/">Open-Meteo</a> en <a href="https://dataplatform.knmi.nl/">KNMI</a>. Webcams: <a href="https://www.windy.com/webcams">Windy</a>.</p>
+<h2 id="week-kop" class="naast" tabindex="-1">Komende 7 dagen <span lang="en">Next 7 days</span></h2>
+<div class="rij kop"><i></i><span>Ochtend<br><span lang="en">Morning</span></span><span>Middag<br><span lang="en">Afternoon</span></span><span>Avond<br><span lang="en">Evening</span></span></div>
+<div id="dagen"><p class="naast">De voorspelling wordt opgehaald. <span lang="en">Loading the forecast.</span></p></div>
+<a id="leer" href="#meld">
+<span class="op">Deze site leert van skaters.<svg class="pijl" width="28" height="14" viewBox="0 0 28 14" aria-hidden="true"><path d="M3 11l11-8 11 8"/></svg></span>
+<span lang="en">This site learns from skaters.</span>
+<span>Klopt het? <u>Tik.</u> Klopt het niet? <u>Ook tikken.</u><br>Hoe meer meldingen, hoe beter de voorspelling.</span>
+<span lang="en">Right? Tap. Wrong? Tap too.<br>The more reports, the better the forecast.</span>
+</a>
+<p class="bron">Check altijd zelf het beton.<br><span lang="en">Always check the concrete yourself.</span><br>Weer: <a href="https://open-meteo.com/">Open-Meteo</a> en <a href="https://dataplatform.knmi.nl/">KNMI</a>. Webcams: <a href="https://www.windy.com/webcams">Windy</a>.</p>
 </section>
 <script type="module">
 import { voorspel, week, weerUrl, uitOpenMeteo, metRadar, START, WEBCAM_START } from './model.js';
 import { SUPABASE_URL, SUPABASE_SLEUTEL } from './instellingen.js';
 const $ = id => document.getElementById(id), gedeeld = !!(SUPABASE_URL && SUPABASE_SLEUTEL);
+const WOORD = { droog: ['Droog', 'Dry'], vochtig: ['Vochtig', 'Damp'], nat: ['Nat', 'Wet'] };
 const bewaar = { lees(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, zet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 let apparaat = bewaar.lees('apparaat'); if (!apparaat) bewaar.zet('apparaat', apparaat = uuid());
 let weer = null, deel = null, mijn = bewaar.lees('melding');
 const seconden = () => Date.now() / 1000;
+
+// Nederlands met de Engelse vertaling er klein bij.
+const engels = t => Object.assign(document.createElement('span'), { lang: 'en', textContent: t });
+const zet = (el, nl, en) => { el.replaceChildren(nl + ' ', engels(en)); return el; };
 
 async function vraag(functie, body = {}) {
   const r = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/${functie}`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(12000),
@@ -90,10 +115,20 @@ async function vraag(functie, body = {}) {
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
 
+function dagRij(dag) {
+  const f = (taal, o) => new Intl.DateTimeFormat(taal, { timeZone: 'Europe/Amsterdam', ...o }).format(dag.t * 1000);
+  const rij = document.createElement('div'), naam = document.createElement('span'), b = document.createElement('b'), kort = f('nl-NL', { weekday: 'short' });
+  rij.className = 'rij'; naam.className = 'dag'; b.textContent = kort[0].toUpperCase() + kort.slice(1, 2);
+  naam.append(b, ' ' + f('nl-NL', { day: 'numeric' }), document.createElement('br'), engels(f('en-GB', { weekday: 'short' })));
+  rij.append(naam, ...dag.delen.map(s => { const c = document.createElement('span'); c.className = 'vak ' + (s ?? 'leeg'); c.append(...(s ? [WOORD[s][0], engels(WOORD[s][1])] : ['–'])); return c; }));
+  return rij;
+}
+
 function teken() {
   if (mijn && seconden() - mijn.t > 1800) bewaar.zet('melding', mijn = null);
   $('knoppen').hidden = !!mijn; $('wis').hidden = !mijn;
-  $('vraag').textContent = mijn ? (gedeeld ? 'Bedankt, je melding is bewaard.' : 'Bedankt, bewaard op dit toestel.') : 'Ben je er nu? Wat zie je?';
+  if (mijn) zet($('vraag'), gedeeld ? 'Bedankt, je melding is bewaard.' : 'Bedankt, bewaard op dit toestel.', 'Thanks!');
+  else zet($('vraag'), 'Ik ben er en het is…', 'I’m here and it’s…');
   if (!weer) return;
   const nu = seconden(), d = deel ?? {}, uren = metRadar(weer, d.radar ?? [], d.nowcast, nu);
   const radarVers = d.nowcast && nu - d.nowcast.t < 2400;
@@ -101,16 +136,14 @@ function teken() {
   const meldingen = gedeeld ? d.meldingen ?? [] : mijn ? [{ t: mijn.t, stand: mijn.stand, wie: 'ik' }] : [];
   const v = voorspel({ uren, nu, params: d.model?.params ?? START, meldingen, webcam: d.webcam ?? null, webcamTabel: d.model?.webcam ?? WEBCAM_START, regentNu });
   document.documentElement.dataset.stand = v.stand;
-  $('woord').textContent = { droog: 'Droog', vochtig: 'Vochtig', nat: 'Nat' }[v.stand];
-  const sub = v.gemeld ? 'Net gemeld door een bezoeker' : mijn && regentNu && mijn.stand !== v.stand ? 'Volgens de radar regent het. Meldt nog iemand dit, dan past de site zich aan.' : '';
-  $('sub').textContent = sub; $('sub').hidden = !sub;
-  $('dagen').replaceChildren(...week(v.verloop, nu).map(dag => {
-    const rij = document.createElement('div'); rij.className = 'rij';
-    const b = document.createElement('b'), n = new Intl.DateTimeFormat('nl-NL', { weekday: 'short', timeZone: 'Europe/Amsterdam' }).format(dag.t * 1000);
-    b.textContent = n[0].toUpperCase() + n.slice(1, 2); rij.append(b);
-    for (const s of dag.delen) { const c = document.createElement('span'); c.className = s ?? 'leeg'; c.textContent = s ? s[0].toUpperCase() + s.slice(1) : '–'; rij.append(c); }
-    return rij;
-  }));
+  [$('woord').textContent, $('woord-en').textContent] = WOORD[v.stand];
+  // Net gemeld: dan weten we het. Anders is het een schatting.
+  $('is').hidden = false; [$('is-nl').textContent, $('is-en').textContent] = v.gemeld ? ['is nu', 'is now'] : ['is waarschijnlijk', 'is probably'];
+  const botst = !v.gemeld && mijn && regentNu && mijn.stand !== v.stand;
+  $('sub').hidden = !(v.gemeld || botst);
+  if (v.gemeld) zet($('sub'), 'Net gemeld door een bezoeker', 'Just reported');
+  else if (botst) zet($('sub'), 'Volgens de radar regent het. Meldt nog iemand dit, dan past de site zich aan.', 'The radar says it’s raining. If someone else reports the same, the site will change.');
+  $('dagen').replaceChildren(...week(v.verloop, nu).map(dagRij));
 }
 
 async function laad() {
@@ -119,7 +152,11 @@ async function laad() {
     gedeeld ? vraag('stand_nu') : null]);
   if (w.status === 'fulfilled') weer = w.value;
   if (d.status === 'fulfilled') deel = d.value;
-  if (!weer) { $('woord').textContent = 'Geen weer'; $('sub').hidden = false; $('sub').textContent = 'De weerdata is even niet bereikbaar. We proberen het over een minuut opnieuw.'; $('dagen').textContent = 'Nu niet beschikbaar.'; setTimeout(laad, 60e3); }
+  if (!weer) {
+    $('woord').textContent = 'Geen weer'; $('woord-en').textContent = 'No weather data'; $('sub').hidden = false;
+    zet($('sub'), 'De weerdata is even niet bereikbaar. We proberen het over een minuut opnieuw.', 'Weather data is unavailable right now. Trying again in a minute.');
+    $('dagen').replaceChildren(zet(document.createElement('p'), 'Nu niet beschikbaar.', 'Not available right now.')); setTimeout(laad, 60e3);
+  }
   teken();
 }
 
@@ -131,15 +168,28 @@ $('knoppen').addEventListener('click', async e => {
     mijn = { id, stand, t: seconden() - 1 }; bewaar.zet('melding', mijn);
     if (gedeeld) deel = await vraag('stand_nu').catch(() => deel);
     teken(); $('wis').focus({ preventScroll: true });
-  } catch (f) { $('vraag').textContent = /te veel/.test(f.message) ? 'Je hebt vandaag al vaak gemeld.' : 'Melden lukte niet. Probeer het nog eens.'; }
+  } catch (f) {
+    if (/te veel/.test(f.message)) zet($('vraag'), 'Je hebt vandaag al vaak gemeld.', 'That’s a lot of reports today.');
+    else zet($('vraag'), 'Melden lukte niet. Probeer het nog eens.', 'Didn’t work, try again.');
+  }
   knoppen.forEach(b => b.disabled = false);
 });
 $('wis').addEventListener('click', async () => {
   $('wis').disabled = true;
   try { if (gedeeld) { await vraag('wis', { p_id: mijn.id, p_apparaat: apparaat }); deel = await vraag('stand_nu').catch(() => deel); } bewaar.zet('melding', mijn = null); teken(); }
-  catch { $('vraag').textContent = 'Ongedaan maken lukte niet. Probeer het nog eens.'; }
+  catch { zet($('vraag'), 'Ongedaan maken lukte niet.', 'Couldn’t undo, try again.'); }
   $('wis').disabled = false;
 });
+
+// De pijl gaat naar de 7 dagen, het tekstje onderaan terug naar de knoppen. Rustig scrollen, tenzij iemand dat uit heeft staan.
+const spring = (naar, plek, dan) => e => {
+  e.preventDefault();
+  naar.scrollIntoView({ block: plek, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  dan().focus({ preventScroll: true });
+};
+$('pijl').addEventListener('click', spring($('week'), 'start', () => $('week-kop')));
+$('leer').addEventListener('click', spring($('meld'), 'end', () => mijn ? $('wis') : $('knoppen').firstElementChild));
+
 document.addEventListener('visibilitychange', () => { if (!document.hidden) laad(); });
 setInterval(() => { if (!document.hidden) laad(); }, 5 * 60e3);
 teken(); laad();
