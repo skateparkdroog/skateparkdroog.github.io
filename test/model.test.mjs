@@ -50,12 +50,62 @@ test('webcams beslissen alleen bij twijfel', () => {
   console.log('  webcams geven de doorslag in', omslag, 'van 38 regengevallen'); assert.ok(omslag > 0 && omslag < 20);
 });
 test('radar gaat boven modelregen', () => {
-  const u = M.metRadar(maak(() => ({ regen: 0.5 })), [{ t: nu, mm: 0, n: 12 }, { t: nu - 3600, mm: 3, n: 4 }], { t: nu, mm: Array(24).fill(0) }, nu + 60);
+  const u = M.metMetingen(maak(() => ({ regen: 0.5 })), { radar: [{ t: nu, mm: 0, n: 12 }, { t: nu - 3600, mm: 3, n: 4 }], nowcast: { t: nu, mm: Array(24).fill(0) } }, nu + 60);
   const op = t => u.find(x => x.t === t).regen;
   assert.equal(op(nu), 0); assert.equal(op(nu - 3600), 0.5); assert.equal(op(nu + 3600), 0); assert.equal(op(nu + 3 * 3600), 0.5);
 });
+const schiphol = (t, mm, n = 6) => ({ t, n, mm, T: 8, dauw: 7, rv: 94, wind: 20, straling: 40, wolk: 100 });
+test('Schiphol gaat boven het weermodel, ook voor temperatuur en vocht', () => {
+  const u = M.metMetingen(maak(), { station: [schiphol(nu, 0.2), schiphol(nu - 3600, 0.4, 2)] }, nu + 60), x = u.find(x => x.t === nu), y = u.find(x => x.t === nu - 3600);
+  assert.equal(x.regen, 0.2); assert.equal(x.rv, 94); assert.equal(x.T, 8); assert.ok(Math.abs(x.direct + x.diffuus - 40) < 1e-9);
+  assert.equal(y.regen, 0); assert.equal(y.rv, 90); // te weinig metingen in dat uur
+});
+test('motregen die de radar niet ziet telt mee, een bui die alleen op Schiphol valt niet', () => {
+  const op = (s, mm) => M.metMetingen(maak(), { radar: [{ t: nu, mm: 0, n: 12, s, sn: 12 }], station: [schiphol(nu, mm)] }, nu + 60).find(x => x.t === nu).regen;
+  assert.equal(op(0, 0.05), 0.05); assert.equal(op(1.4, 1.5), 0); assert.equal(op(0, 2), 0.3);
+});
+test('bij motregen maakt de radar de komende uren niet ten onrechte droog', () => {
+  const m = maak(() => ({ regen: 0.1 })), rest = { nowcast: { t: nu, mm: Array(24).fill(0) } }, op = d => M.metMetingen(m, d, nu + 60).find(x => x.t === nu + 3600).regen;
+  assert.equal(op({ ...rest, radar: [{ t: nu + 3600, mm: 0, n: 1, s: 0, sn: 1 }], station: [schiphol(nu + 3600, 0.01, 1)] }), 0.1);
+  assert.equal(op({ ...rest, radar: [{ t: nu + 3600, mm: 0, n: 1, s: 0, sn: 1 }], station: [schiphol(nu + 3600, 0, 1)] }), 0);
+});
+test('zonder radar vult Schiphol het lopende uur aan met het weermodel', () => {
+  const u = M.metMetingen(maak(() => ({ regen: 0.6 })), { station: [schiphol(nu + 3600, 0.3, 3)] }, nu + 1800);
+  assert.ok(Math.abs(u.find(x => x.t === nu + 3600).regen - 0.6) < 1e-9); assert.equal(u.find(x => x.t === nu + 7200).regen, 0.6);
+});
+test('22 en 23 december: met de motregen van Schiphol erbij was het om 11 uur nat', () => {
+  const motregen = Array.from({ length: 11 }, (_, i) => schiphol(nu - (12 + i) * 3600, 0.06)); // dinsdag 13:00 tot 23:00
+  const w = d => M.waterOp(M.metMetingen(maak(), d, nu), nu, M.START);
+  console.log('  water om 11:00 zonder', w({}).toFixed(2), 'en met motregen', w({ station: motregen }).toFixed(2));
+  assert.equal(M.standVan(w({})), 'droog'); assert.equal(M.standVan(w({ station: motregen })), 'nat');
+});
+test('weer uit een antwoord met meerdere weermodellen', () => {
+  const namen = ['temperature_2m', 'relative_humidity_2m', 'dew_point_2m', 'precipitation', 'wind_speed_10m', 'direct_radiation', 'diffuse_radiation', 'cloud_cover'];
+  const h = { time: [1, 2, 3] }; for (const n of namen) { h[n + '_a'] = [1, 2, 3]; h[n + '_b'] = [1, null, 3]; }
+  assert.equal(M.uitOpenMeteo({ hourly: h }, 'a').length, 3); assert.equal(M.uitOpenMeteo({ hourly: h }, 'b').length, 2); assert.equal(M.uitOpenMeteo({ hourly: h }, 'c').length, 0);
+  assert.equal(M.uitOpenMeteo({ hourly: { time: [1], ...Object.fromEntries(namen.map(n => [n, [5]])) } })[0].rv, 5);
+  assert.ok(M.weerUrl(4, 8, ['x', 'y']).endsWith('&models=x,y')); assert.ok(!M.weerUrl(4, 8).includes('models'));
+});
+test('elk weermodel heeft een stem, droog wint al bij 30%', () => {
+  const v = (d, n) => M.voorspelSamen({ reeksen: [...Array(d).fill(droogWeer), ...Array(n).fill(natWeer)], nu });
+  assert.equal(v(7, 0).stand, 'droog'); assert.equal(v(3, 4).stand, 'droog'); assert.equal(v(2, 5).stand, 'nat'); assert.equal(v(0, 7).stand, 'nat'); assert.equal(v(0, 1).stand, 'nat');
+  const g = M.voorspelSamen({ reeksen: [droogWeer, droogWeer, natWeer], nu, meldingen: [{ t: nu - 60, stand: 'vochtig', wie: 'a' }] });
+  assert.equal(g.stand, 'vochtig'); assert.ok(g.gemeld); assert.equal(g.verlopen.length, 3);
+});
+test('ook de week gaat op stemmen, en per model telt de stand die het langst duurt', () => {
+  const laat = maak(h => ({ regen: h > 20 ? 1 : 0, rv: 60, dauw: 0 })), dag = (d, n) => M.week(M.voorspelSamen({ reeksen: [...Array(d).fill(droogWeer), ...Array(n).fill(laat)], nu }).verlopen, nu)[2].delen;
+  assert.deepEqual(dag(3, 4), ['droog', 'droog', 'droog']); assert.deepEqual(dag(2, 5), ['nat', 'nat', 'nat']);
+  // morgenochtend de eerste twee uur nat, dan droog: gelijkspel telt als de nattere stand
+  const t0 = Date.UTC(2026, 11, 24, 7) / 1000, half = Array.from({ length: 14 }, (_, i) => ({ t: t0 + (i + 1) * 3600, stand: i < 2 ? 'nat' : 'droog' }));
+  assert.deepEqual(M.week([half], nu)[0].delen, ['nat', 'droog', 'droog']);
+  assert.deepEqual(M.week([half.slice(0, 6)], nu)[0].delen, ['nat', null, null]); // twee uur is te weinig om mee te stemmen
+});
+test('een weermodel dat eerder ophoudt verandert de rest niet', () => {
+  const kort = natWeer.filter(u => u.t < nu + 40 * 3600), w = M.week(M.voorspelSamen({ reeksen: [droogWeer, kort, droogWeer], nu }).verlopen, nu);
+  assert.equal(w.length, 7); assert.ok(w.every(d => d.delen.every(Boolean)));
+});
 test('week heeft 7 dagen met 3 delen, vanaf morgen', () => {
-  const w = M.week(M.voorspel({ uren: natWeer, nu }).verloop, nu);
+  const w = M.week([M.voorspel({ uren: natWeer, nu }).verloop], nu);
   assert.equal(w.length, 7); assert.ok(w.every(d => d.delen.every(Boolean)));
   assert.equal(new Date(w[0].t * 1000).getUTCDate(), 24);
 });
