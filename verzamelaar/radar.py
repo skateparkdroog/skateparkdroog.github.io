@@ -6,6 +6,7 @@ from pyproj import Proj
 from supa import schrijf, lees
 
 LAT, LON = 52.3573, 4.8816
+KAART = "+proj=stere +lat_0=90 +lon_0=0 +lat_ts=60 +a=6378140 +b=6356750 +x_0=0 +y_0=0"
 API = "https://api.dataplatform.knmi.nl/open-data/v1/datasets/{}/versions/{}/files"
 KOP = {"Authorization": os.environ.get("KNMI_SLEUTEL", "")}
 
@@ -37,10 +38,8 @@ def getal(v):
 def pixel(h):
     """Rij en kolom van het park, uit de kaartgegevens in het bestand zelf."""
     g = h["geographic"].attrs
-    p = re.sub(r"\s(?=y_0)", " +", tekst(h["geographic/map_projection"].attrs["projection_proj4_params"]))
-    # KNMI geeft de aardstraal soms in km en soms in m; de kaart zelf is in km.
-    km = 1 if float(re.search(r"\+a=([\d.]+)", p)[1]) < 100000 else 1000
-    x, y = (v / km for v in Proj(p)(LON, LAT))
+    # Vaste KNMI-projectie in km. De tekst in de bestanden zelf verschilt in eenheden.
+    x, y = (v / 1000 for v in Proj(KAART)(LON, LAT))
     kol = int(x / getal(g["geo_pixel_size_x"]) - getal(g["geo_column_offset"]))
     rij = int(y / getal(g["geo_pixel_size_y"]) - getal(g["geo_row_offset"]))
     if not (0 <= rij < getal(g["geo_number_rows"]) and 0 <= kol < getal(g["geo_number_columns"])):
@@ -89,7 +88,7 @@ def main():
         plek = pixel(h)
         mm = [regen(h, i, plek) or 0.0 for i in range(2, 26)]
     schrijf("nowcast", [{"id": 1, "gemaakt": tijd(f).isoformat(), "mm": mm}])
-    print(f"{len(nieuw)} radarmetingen, verwachting komende 2 uur: {sum(mm):.2f} mm")
+    print(f"rij {plek[0]}, kolom {plek[1]}: {len(nieuw)} radarmetingen, verwachting komende 2 uur: {sum(mm):.2f} mm")
 
 
 if __name__ == "__main__":
