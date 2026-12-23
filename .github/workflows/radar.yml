@@ -1,0 +1,26 @@
+name: Regenradar
+on:
+  schedule: [{ cron: '7,22,37,52 * * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: radar
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: sleutel
+        run: echo "er=${{ secrets.KNMI_SLEUTEL != '' }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.sleutel.outputs.er == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.sleutel.outputs.er == 'true'
+        with: { python-version: '3.12' }
+      - run: pip install -q h5py pyproj requests
+        if: steps.sleutel.outputs.er == 'true'
+      - run: python verzamelaar/radar.py
+        if: steps.sleutel.outputs.er == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_GEHEIM: ${{ secrets.SUPABASE_GEHEIM }}
+          KNMI_SLEUTEL: ${{ secrets.KNMI_SLEUTEL }}
