@@ -89,32 +89,55 @@ const MELDING = {
 };
 
 // ---------- Weer klaarzetten ----------
-export const weerUrl = (terug, vooruit) => 'https://api.open-meteo.com/v1/forecast?latitude=' + PLEK.lat + '&longitude=' + PLEK.lon +
+// Zeven weermodellen naast elkaar: KNMI, Europa (ook het AI-model), Duitsland, Frankrijk, Amerika en Canada. Samen zitten ze er minder vaak naast.
+export const MODELLEN = ['knmi_seamless', 'ecmwf_ifs', 'ecmwf_aifs025_single', 'icon_seamless', 'meteofrance_seamless', 'gfs_seamless', 'gem_seamless'];
+export const weerUrl = (terug, vooruit, modellen = []) => 'https://api.open-meteo.com/v1/forecast?latitude=' + PLEK.lat + '&longitude=' + PLEK.lon +
   '&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,wind_speed_10m,direct_radiation,diffuse_radiation,cloud_cover' +
-  `&past_days=${terug}&forecast_days=${vooruit}&timezone=GMT&timeformat=unixtime`;
+  `&past_days=${terug}&forecast_days=${vooruit}&timezone=GMT&timeformat=unixtime` + (modellen.length ? '&models=' + modellen.join(',') : '');
 
-export function uitOpenMeteo(j) {
-  const h = j.hourly;
+export function uitOpenMeteo(j, model = '') {
+  const h = j.hourly, v = naam => h[model ? naam + '_' + model : naam] ?? h[naam] ?? [];
+  const [T, rv, dauw, regen, wind, direct, diffuus, wolk] = ['temperature_2m', 'relative_humidity_2m', 'dew_point_2m', 'precipitation',
+    'wind_speed_10m', 'direct_radiation', 'diffuse_radiation', 'cloud_cover'].map(v);
   return h.time.map((t, i) => ({
-    t, T: h.temperature_2m[i], rv: h.relative_humidity_2m[i], dauw: h.dew_point_2m[i], regen: h.precipitation[i] ?? 0,
-    wind: h.wind_speed_10m[i], direct: h.direct_radiation[i] ?? 0, diffuus: h.diffuse_radiation[i] ?? 0, wolk: h.cloud_cover[i] ?? 100,
-  })).filter(u => u.T != null && u.rv != null && u.wind != null && u.dauw != null);
+    t, T: T[i], rv: rv[i], dauw: dauw[i], regen: regen[i], wind: wind[i], direct: direct[i] ?? 0, diffuus: diffuus[i] ?? 0, wolk: wolk[i] ?? 100,
+  })).filter(u => u.T != null && u.rv != null && u.wind != null && u.dauw != null && u.regen != null);
 }
 
-// Echte radarregen gaat boven modelregen. radar: [{t: einde uur, mm, n: aantal vijfminutenmetingen}]
-export function metRadar(uren, radar = [], nowcast = null, nu = Infinity) {
-  const r = new Map(radar.map(x => [x.t, x]));
+// Zonnestraling van het weerstation, gesplitst in direct en diffuus licht (Erbs).
+function licht(Q, t) {
+  const hoogte = zonshoogte(t - 1800);
+  if (!(Q > 0) || hoogte <= 0) return { direct: 0, diffuus: Math.max(0, Q || 0) };
+  const k = Math.min(1, Q / (1367 * Math.max(0.05, Math.sin(hoogte * Math.PI / 180))));
+  const deel = k <= 0.22 ? 1 - 0.09 * k : k <= 0.8 ? 0.9511 - 0.1604 * k + 4.388 * k ** 2 - 16.638 * k ** 3 + 12.336 * k ** 4 : 0.165;
+  return { direct: Q * (1 - deel), diffuus: Q * deel };
+}
+
+// Metingen gaan boven elk weermodel. Alles per uur, t = einde van dat uur.
+//  radar:   { t, mm, n, s, sn }  mm boven het park uit n beelden, s boven Schiphol uit sn beelden (elke vijf minuten één)
+//  station: { t, n, mm, T, dauw, rv, wind, straling, wolk }  Schiphol, n metingen van tien minuten
+//  nowcast: { t, mm: [...] }  wat de radar de komende twee uur verwacht, per vijf minuten
+export function metMetingen(uren, { radar = [], station = [], nowcast = null } = {}, nu = Infinity) {
+  const R = new Map(radar.map(x => [x.t, x])), S = new Map(station.map(x => [x.t, x]));
   const vers = nowcast && nu - nowcast.t < 2400;
+  // Meet Schiphol regen die de radar daar niet ziet, dan is het motregen. Die valt meestal ook in de stad.
+  const motregen = (r, s) => (s && r?.sn && r.s < 0.05 ? Math.min(0.3, s.mm) : 0);
+  const laatste = station.at(-1), motregentNu = laatste && laatste.t > nu - 3600 && motregen(R.get(laatste.t), laatste) > 0;
   return uren.map(u => {
-    const x = r.get(u.t);
-    if (x && u.t <= nu && x.n >= 10) return { ...u, regen: x.mm };
-    if (vers && u.t > nowcast.t) {
-      // stukken van dit uur: gemeten door radar, verwacht door radar, en de rest uit het weermodel
-      const van = u.t - 3600; let mm = x ? x.mm : 0, gedekt = x ? x.n : 0;
-      nowcast.mm.forEach((v, i) => { const e = nowcast.t + 300 * (i + 1); if (e > van && e <= u.t) { mm += v; gedekt++; } });
-      return { ...u, regen: mm + u.regen * Math.max(0, 1 - gedekt / 12) };
+    const r = R.get(u.t), s = S.get(u.t);
+    if (u.t <= nu) {
+      const v = s?.n >= 3 ? { ...u, ...Object.fromEntries(['T', 'dauw', 'rv', 'wind', 'wolk'].filter(k => s[k] != null).map(k => [k, s[k]])), ...(s.straling != null ? licht(s.straling, u.t) : {}) } : u;
+      if (r?.n >= 10) return { ...v, regen: r.mm + motregen(r, s) };
+      return s?.n >= 5 ? { ...v, regen: s.mm } : v;
     }
-    return u;
+    if (vers) {
+      // stukken van dit uur: gemeten door radar, verwacht door radar, en de rest uit het weermodel
+      const van = u.t - 3600; let mm = r ? r.mm + motregen(r, s) : 0, gedekt = r ? r.n : 0;
+      nowcast.mm.forEach((x, i) => { const e = nowcast.t + 300 * (i + 1); if (e > van && e <= u.t) { mm += x; gedekt++; } });
+      mm += u.regen * Math.max(0, 1 - gedekt / 12);
+      return { ...u, regen: motregentNu && gedekt ? Math.max(mm, u.regen) : mm };
+    }
+    return s ? { ...u, regen: s.mm + u.regen * Math.max(0, 1 - s.n / 6) } : u;
   });
 }
 
@@ -150,19 +173,40 @@ export function voorspel({ uren, nu, params = START, meldingen = [], webcam = nu
   return { stand, w: s.w, verloop, gemeld: !!(verseMelding && rij.at(-1).stand === stand) };
 }
 
-// Zeven dagen vanaf morgen, elk in ochtend, middag en avond: de stand die het langst duurt.
+// Elk weermodel rekent zijn eigen verloop uit en heeft één stem. Droog wint al met 30% van de stemmen, want weermodellen
+// laten het te vaak regenen. Getest tegen de metingen van Schiphol, per dagdeel tot zeven dagen vooruit:
+//  december 2025 tot december 2026, waarop deze regel is gekozen: 79% goed, met alleen het KNMI-model 70%
+//  heel 2025, dat niet meedeed met kiezen: 79% goed, met alleen het KNMI-model 71%
+const stem = k => { const n = k.droog + k.vochtig + k.nat; return k.droog >= 0.3 * n ? 'droog' : k.nat >= 0.5 * n ? 'nat' : 'vochtig'; };
+const tel = () => ({ droog: 0, vochtig: 0, nat: 0 });
+
+export function voorspelSamen({ reeksen, ...rest }) {
+  const vs = reeksen.map(uren => voorspel({ uren, ...rest })), k = tel();
+  for (const v of vs) k[v.stand]++;
+  const stand = stem(k);
+  return { stand, verlopen: vs.map(v => v.verloop), gemeld: vs.some(v => v.gemeld && v.stand === stand) };
+}
+
+// Zeven dagen vanaf morgen, elk in ochtend, middag en avond. Per weermodel telt de stand die het langst duurt.
 const DEEL = [[8, 12], [12, 17], [17, 22]];
-export function week(verloop, nu) {
+const langst = k => (k.nat >= k.droog && k.nat >= k.vochtig ? 'nat' : k.vochtig >= k.droog ? 'vochtig' : 'droog');
+export function week(verlopen, nu) {
   const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
   const lees = t => { const o = Object.fromEntries(f.formatToParts(t * 1000).map(x => [x.type, x.value])); return { dag: `${o.year}-${o.month}-${o.day}`, uur: +o.hour }; };
-  const vandaag = lees(nu).dag, dagen = new Map();
-  for (const v of verloop) {
-    const { dag, uur } = lees(v.t - 1800); if (dag === vandaag) continue;
-    const i = DEEL.findIndex(([a, b]) => uur >= a && uur < b); if (i < 0) continue;
-    if (!dagen.has(dag)) dagen.set(dag, { t: v.t, delen: DEEL.map(() => ({ droog: 0, vochtig: 0, nat: 0 })) });
-    dagen.get(dag).delen[i][v.stand]++;
+  const vandaag = lees(nu).dag, dagen = new Map(), klok = new Map();
+  for (const verloop of verlopen) {
+    const eigen = new Map();
+    for (const v of verloop) {
+      if (!klok.has(v.t)) klok.set(v.t, lees(v.t - 1800));
+      const { dag, uur } = klok.get(v.t), i = DEEL.findIndex(([a, b]) => uur >= a && uur < b);
+      if (dag <= vandaag || i < 0) continue;
+      if (!dagen.has(dag)) dagen.set(dag, { t: v.t, delen: DEEL.map(tel) });
+      if (!eigen.has(dag)) eigen.set(dag, DEEL.map(tel));
+      eigen.get(dag)[i][v.stand]++;
+    }
+    for (const [dag, delen] of eigen) delen.forEach((k, i) => { if (k.droog + k.vochtig + k.nat > 2) dagen.get(dag).delen[i][langst(k)]++; });
   }
-  return [...dagen.values()].slice(0, 7).map(d => ({ t: d.t, delen: d.delen.map(k => (k.droog + k.vochtig + k.nat ? beste(k) : null)) }));
+  return [...dagen].sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, 7).map(([, d]) => ({ t: d.t, delen: d.delen.map(k => (k.droog + k.vochtig + k.nat ? stem(k) : null)) }));
 }
 
 // ---------- Leren ----------

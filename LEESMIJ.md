@@ -25,8 +25,20 @@ Ga in GitHub naar **Settings > Secrets and variables > Actions** en voeg toe:
 | `KNMI_SLEUTEL` | gratis Open Data API-sleutel via developer.dataplatform.knmi.nl |
 | `WINDY_SLEUTEL` | gratis Webcams API-sleutel via api.windy.com/keys |
 
-Open daarna **Actions**, zet workflows aan als GitHub dat vraagt, en start **Regenradar**, **Webcams** en **Leren** één keer met **Run workflow**.
-Groen is goed. Bij rood: open de regel en kopieer de foutmelding.
+Leren heeft alleen de eerste twee nodig. KNMI en Windy zijn extra en kunnen later: zonder die sleutels slaat GitHub ze gewoon over.
+
+Maak daarna bij **Settings > Environments** een omgeving met de naam `pauze`, vink **Wait timer** aan en zet die op 18 minuten.
+
+Open **Actions**, zet workflows aan als GitHub dat vraagt, en start **Regenradar en Schiphol** één keer met **Run workflow**.
+Vanaf dan zet elke ronde zelf de volgende klaar, ongeveer elke twintig minuten. Die ronde start ook de webcams (elk uur bij daglicht) en het leren (elke nacht).
+Er staat dus altijd één ronde op "Waiting". Dat hoort zo. Bij rood: open de regel en kopieer de foutmelding.
+
+## Hoe de site rekent
+- Voor wat al gebeurd is telt wat er gemeten is: de regenradar boven het park en weerstation Schiphol (regen, temperatuur, vocht, wind, zon).
+- Meet Schiphol regen die de radar daar niet ziet, dan is het motregen. Die telt dan ook voor het park.
+- Voor de komende twee uur telt de radarverwachting. Daarna rekenen zeven weermodellen elk hun eigen verloop uit.
+- Elk weermodel heeft per ochtend, middag en avond één stem. Droog wint met 30% van de stemmen, nat met de helft. Anders is het vochtig.
+- Die regel is getest op twee jaar voorspellingen, met de metingen van Schiphol als waarheid. Zo klopt 79% van de dagdelen, met alleen het KNMI-model was dat 71%.
 
 ## Hoe het model leert
 - Elke nacht bewaart het bij elke melding het weer van de 72 uur ervoor en wat het zelf dacht, ook als dat klopte.
@@ -36,6 +48,7 @@ Groen is goed. Bij rood: open de regel en kopieer de foutmelding.
 - In `logboek.csv` zie je per nacht hoeveel meldingen goed voorspeld waren.
 
 ## Goed om te weten
-- GitHub start geplande taken soms later dan gepland. Is de radar te oud, dan rekent de site met het weermodel.
+- Komen er even geen metingen binnen, dan rekent de site door op de weermodellen.
+- Regenradar gestopt? Start **Regenradar en Schiphol** opnieuw met **Run workflow**. GitHub probeert het zelf ook twee keer per uur.
 - De webcams komen van Windy. Kijk of hun voorwaarden bij jouw gebruik passen. Er worden geen beelden bewaard.
 - Test het model zelf met `node test/model.test.mjs`.

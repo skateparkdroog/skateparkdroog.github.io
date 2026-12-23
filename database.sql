@@ -10,6 +10,13 @@ create table if not exists public.meldingen (
 create index if not exists meldingen_tijd on public.meldingen (tijd desc);
 create table if not exists public.radar (tijd timestamptz primary key, mm real not null);
 create table if not exists public.nowcast (id int primary key default 1 check (id = 1), gemaakt timestamptz not null, mm real[] not null);
+-- Wat de radar tegelijk boven Schiphol zag. Mat het station daar wél regen, dan mist de radar motregen.
+alter table public.radar add column if not exists schiphol real;
+-- Weerstation Schiphol, elke tien minuten. tijd = einde van de tien minuten, mm = regen in die tien minuten.
+create table if not exists public.station (
+  tijd timestamptz primary key, mm real not null, duur real,
+  t real, dauw real, rv real, wind real, straling real, wolk real
+);
 create table if not exists public.webcams (tijd timestamptz not null, cam text not null, kans_nat real not null, primary key (tijd, cam));
 create table if not exists public.model (
   id bigint generated always as identity primary key, tijd timestamptz not null default now(),
@@ -20,10 +27,11 @@ create table if not exists public.model (
 alter table public.meldingen enable row level security;
 alter table public.radar enable row level security;
 alter table public.nowcast enable row level security;
+alter table public.station enable row level security;
 alter table public.webcams enable row level security;
 alter table public.model enable row level security;
-revoke all on public.meldingen, public.radar, public.nowcast, public.webcams, public.model from anon, authenticated;
-grant all on public.meldingen, public.radar, public.nowcast, public.webcams, public.model to service_role;
+revoke all on public.meldingen, public.radar, public.nowcast, public.station, public.webcams, public.model from anon, authenticated;
+grant all on public.meldingen, public.radar, public.nowcast, public.station, public.webcams, public.model to service_role;
 
 create or replace function public.meld(p_stand text, p_apparaat uuid) returns bigint
 language plpgsql security definer set search_path = '' as $$
@@ -54,9 +62,14 @@ language sql stable security definer set search_path = '' as $$
   select json_build_object(
     'radar', (select coalesce(json_agg(x), '[]'::json) from (
         select extract(epoch from date_trunc('hour', tijd - interval '5 minutes') + interval '1 hour')::bigint as t,
-               round(sum(mm)::numeric, 2) as mm, count(*) as n
+               round(sum(mm)::numeric, 2) as mm, count(*) as n, round(sum(schiphol)::numeric, 2) as s, count(schiphol) as sn
           from public.radar where tijd > now() - interval '5 days' group by 1 order by 1) x),
-    'regent', (select coalesce(max(mm), 0) > 0 from public.radar where tijd > now() - interval '25 minutes'),
+    'station', (select coalesce(json_agg(x), '[]'::json) from (
+        select extract(epoch from date_trunc('hour', tijd - interval '10 minutes') + interval '1 hour')::bigint as t, count(*) as n,
+               round(sum(mm)::numeric, 3) as mm, round(avg(t)::numeric, 1) as "T", round(avg(dauw)::numeric, 1) as dauw, round(avg(rv)::numeric) as rv,
+               round(avg(wind)::numeric, 1) as wind, round(avg(straling)::numeric) as straling, round(avg(wolk)::numeric) as wolk
+          from public.station where tijd > now() - interval '5 days' group by 1 order by 1) x),
+    'regent', (select coalesce(max(mm), 0) > 0 from public.radar where tijd > now() - interval '15 minutes'),
     'nowcast', (select json_build_object('t', extract(epoch from gemaakt)::bigint, 'mm', mm) from public.nowcast where id = 1),
     'webcam', (select json_build_object('t', extract(epoch from max(tijd))::bigint, 'kans', percentile_cont(0.5) within group (order by kans_nat), 'n', count(*))
                  from public.webcams where tijd > now() - interval '90 minutes' having count(*) > 0),
@@ -72,3 +85,6 @@ grant execute on function public.meld(text, uuid), public.wis(bigint, uuid), pub
 insert into public.meldingen (tijd, stand, apparaat)
 select '2026-12-23 11:00+01', 'nat', '00000000-0000-4000-8000-000000000001'
  where not exists (select 1 from public.meldingen where apparaat = '00000000-0000-4000-8000-000000000001');
+
+-- Bij de eerste meldingen hoorde nog weer zonder echte metingen. Het leren zoekt het vannacht opnieuw op, nu met Schiphol en radar.
+update public.meldingen set weer = null, voorspeld = null where tijd < '2026-12-25' and tijd > now() - interval '10 days';

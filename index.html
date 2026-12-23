@@ -94,7 +94,7 @@ h2:focus{outline:0}
 <p class="bron">Check altijd zelf het beton.<br><span lang="en">Always check the concrete yourself.</span><br>Weer: <a href="https://open-meteo.com/">Open-Meteo</a> en <a href="https://dataplatform.knmi.nl/">KNMI</a>. Webcams: <a href="https://www.windy.com/webcams">Windy</a>.</p>
 </section>
 <script type="module">
-import { voorspel, week, weerUrl, uitOpenMeteo, metRadar, START, WEBCAM_START } from './model.js';
+import { voorspelSamen, week, weerUrl, uitOpenMeteo, metMetingen, MODELLEN, START, WEBCAM_START } from './model.js?v=2'; // ophogen als model.js verandert, anders blijft de oude in het geheugen van de browser
 import { SUPABASE_URL, SUPABASE_SLEUTEL } from './instellingen.js';
 const $ = id => document.getElementById(id), gedeeld = !!(SUPABASE_URL && SUPABASE_SLEUTEL);
 const WOORD = { droog: ['Droog', 'Dry'], vochtig: ['Vochtig', 'Damp'], nat: ['Nat', 'Wet'] };
@@ -130,11 +130,11 @@ function teken() {
   if (mijn) zet($('vraag'), gedeeld ? 'Bedankt, je melding is bewaard.' : 'Bedankt, bewaard op dit toestel.', 'Thanks!');
   else zet($('vraag'), 'Ik ben er en het is…', 'I’m here and it’s…');
   if (!weer) return;
-  const nu = seconden(), d = deel ?? {}, uren = metRadar(weer, d.radar ?? [], d.nowcast, nu);
+  const nu = seconden(), d = deel ?? {}, reeksen = weer.map(uren => metMetingen(uren, d, nu));
   const radarVers = d.nowcast && nu - d.nowcast.t < 2400;
-  const regentNu = radarVers ? d.regent || d.nowcast.mm[0] > 0.02 : (uren.find(u => u.t > nu)?.regen ?? 0) > 0.2;
+  const regentNu = radarVers ? d.regent || (d.nowcast.mm[Math.max(0, Math.floor((nu - d.nowcast.t) / 300))] ?? 0) > 0.02 : reeksen.filter(r => (r.find(u => u.t > nu)?.regen ?? 0) > 0.2).length > reeksen.length / 2;
   const meldingen = gedeeld ? d.meldingen ?? [] : mijn ? [{ t: mijn.t, stand: mijn.stand, wie: 'ik' }] : [];
-  const v = voorspel({ uren, nu, params: d.model?.params ?? START, meldingen, webcam: d.webcam ?? null, webcamTabel: d.model?.webcam ?? WEBCAM_START, regentNu });
+  const v = voorspelSamen({ reeksen, nu, params: d.model?.params ?? START, meldingen, webcam: d.webcam ?? null, webcamTabel: d.model?.webcam ?? WEBCAM_START, regentNu });
   document.documentElement.dataset.stand = v.stand;
   [$('woord').textContent, $('woord-en').textContent] = WOORD[v.stand];
   // Net gemeld: dan weten we het. Anders is het een schatting.
@@ -143,12 +143,22 @@ function teken() {
   $('sub').hidden = !(v.gemeld || botst);
   if (v.gemeld) zet($('sub'), 'Net gemeld door een bezoeker', 'Just reported');
   else if (botst) zet($('sub'), 'Volgens de radar regent het. Meldt nog iemand dit, dan past de site zich aan.', 'The radar says it’s raining. If someone else reports the same, the site will change.');
-  $('dagen').replaceChildren(...week(v.verloop, nu).map(dagRij));
+  $('dagen').replaceChildren(...week(v.verlopen, nu).map(dagRij));
+}
+
+// Alle weermodellen in één keer. Lukt dat niet, dan rekent de site verder met alleen het standaardmodel.
+async function haalWeer() {
+  const haal = async modellen => { const r = await fetch(weerUrl(4, 8, modellen), { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  try {
+    const j = await haal(MODELLEN), alle = MODELLEN.map(m => uitOpenMeteo(j, m)).filter(uren => uren.length > 150);
+    if (alle.length > 1) return alle;
+  } catch {}
+  return [uitOpenMeteo(await haal())];
 }
 
 async function laad() {
   const [w, d] = await Promise.allSettled([
-    fetch(weerUrl(4, 8), { signal: AbortSignal.timeout(12000) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(uitOpenMeteo),
+    haalWeer(),
     gedeeld ? vraag('stand_nu') : null]);
   if (w.status === 'fulfilled') weer = w.value;
   if (d.status === 'fulfilled') deel = d.value;
