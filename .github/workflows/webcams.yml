@@ -1,0 +1,29 @@
+name: Webcams
+on:
+  schedule: [{ cron: '12 6-19 * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: webcams
+jobs:
+  webcams:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - id: sleutel
+        run: echo "er=${{ secrets.WINDY_SLEUTEL != '' }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.sleutel.outputs.er == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.sleutel.outputs.er == 'true'
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        if: steps.sleutel.outputs.er == 'true'
+        with: { path: ~/.cache/huggingface, key: clip-1 }
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q "transformers<5" pillow requests
+        if: steps.sleutel.outputs.er == 'true'
+      - run: python verzamelaar/webcams.py
+        if: steps.sleutel.outputs.er == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_GEHEIM: ${{ secrets.SUPABASE_GEHEIM }}
+          WINDY_SLEUTEL: ${{ secrets.WINDY_SLEUTEL }}
