@@ -1,6 +1,6 @@
 name: Leren
+# Wordt elke nacht gestart door "Regenradar en Schiphol".
 on:
-  schedule: [{ cron: '23 2 * * *' }]
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: leren
