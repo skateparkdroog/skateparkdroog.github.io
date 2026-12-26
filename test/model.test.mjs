@@ -94,7 +94,7 @@ test('elk weermodel heeft een stem, droog wint al bij 30%', () => {
   assert.equal(g.stand, 'vochtig'); assert.ok(g.gemeld); assert.equal(g.verlopen.length, 3);
 });
 test('ook de week gaat op stemmen, en per model telt de stand die het langst duurt', () => {
-  const laat = maak(h => ({ regen: h > 20 ? 1 : 0, rv: 60, dauw: 0 })), dag = (d, n) => M.week(M.voorspelSamen({ reeksen: [...Array(d).fill(droogWeer), ...Array(n).fill(laat)], nu }).verlopen, nu)[2].delen;
+  const laat = maak(h => ({ regen: h > 20 ? 1 : 0, rv: 60, dauw: 0 })), dag = (d, n) => M.week(M.voorspelSamen({ reeksen: [...Array(d).fill(droogWeer), ...Array(n).fill(laat)], nu }).verlopen, nu)[3].delen;
   assert.deepEqual(dag(3, 4), ['droog', 'droog', 'droog']); assert.deepEqual(dag(2, 5), ['nat', 'nat', 'nat']);
   // morgenochtend de eerste twee uur nat, dan droog: gelijkspel telt als de nattere stand
   const t0 = Date.UTC(2026, 11, 24, 7) / 1000, half = Array.from({ length: 14 }, (_, i) => ({ t: t0 + (i + 1) * 3600, stand: i < 2 ? 'nat' : 'droog' }));
@@ -103,12 +103,20 @@ test('ook de week gaat op stemmen, en per model telt de stand die het langst duu
 });
 test('een weermodel dat eerder ophoudt verandert de rest niet', () => {
   const kort = natWeer.filter(u => u.t < nu + 40 * 3600), w = M.week(M.voorspelSamen({ reeksen: [droogWeer, kort, droogWeer], nu }).verlopen, nu);
-  assert.equal(w.length, 7); assert.ok(w.every(d => d.delen.every(Boolean)));
+  assert.equal(w.length, 7); assert.ok(w.slice(1).every(d => d.delen.every(Boolean)));
 });
-test('week heeft 7 dagen met 3 delen, vanaf morgen', () => {
+test('week heeft 7 dagen met 3 delen, vanaf vandaag', () => {
   const w = M.week([M.voorspel({ uren: natWeer, nu }).verloop], nu);
   assert.equal(w.length, 7); assert.ok(w.every(d => d.delen.every(Boolean)));
-  assert.equal(new Date(w[0].t * 1000).getUTCDate(), 24);
+  assert.equal(new Date(w[0].t * 1000).getUTCDate(), 23);
+});
+test('vandaag: wat voorbij is blijft leeg, en na 22 uur begint de week bij morgen', () => {
+  const om = (uur, min = 0) => { const n = Date.UTC(2026, 11, 23, uur - 1, min) / 1000; return M.week([M.voorspel({ uren: natWeer, nu: n }).verloop], n); };
+  const dag = w => new Date(w[0].t * 1000).getUTCDate(), vol = w => w[0].delen.map(Boolean);
+  for (const [uur, min, d, delen] of [[1, 0, 23, [true, true, true]], [11, 50, 23, [true, true, true]], [12, 5, 23, [false, true, true]], [16, 59, 23, [false, true, true]], [17, 1, 23, [false, false, true]], [21, 59, 23, [false, false, true]], [22, 1, 24, [true, true, true]], [23, 59, 24, [true, true, true]]]) {
+    const w = om(uur, min); assert.equal(dag(w), d, uur + ':' + min); assert.deepEqual(vol(w), delen, uur + ':' + min); assert.equal(w.length, 7);
+    assert.ok(w.slice(1).every(x => x.delen.every(Boolean)));
+  }
 });
 // Een verzonnen "echt" park met andere eigenschappen: vindt het model die terug?
 let zaad = 7; const rnd = () => (zaad = (zaad * 16807) % 2147483647) / 2147483647;
