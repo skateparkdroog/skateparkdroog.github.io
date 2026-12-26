@@ -94,7 +94,7 @@ h2:focus{outline:0}
 <p class="bron">Check altijd zelf het beton.<br><span lang="en">Always check the concrete yourself.</span><br>Weer: <a href="https://open-meteo.com/">Open-Meteo</a> en <a href="https://dataplatform.knmi.nl/">KNMI</a>. Webcams: <a href="https://www.windy.com/webcams">Windy</a>.</p>
 </section>
 <script type="module">
-import { voorspelSamen, week, weerUrl, uitOpenMeteo, metMetingen, MODELLEN, START, WEBCAM_START } from './model.js?v=3'; // ophogen als model.js verandert, anders blijft de oude in het geheugen van de browser
+import { voorspelSamen, week, weerUrl, uitOpenMeteo, metMetingen, MODELLEN, START, WEBCAM_START } from './model.js?v=4'; // ophogen als model.js verandert, anders blijft de oude in het geheugen van de browser
 import { SUPABASE_URL, SUPABASE_SLEUTEL } from './instellingen.js';
 const $ = id => document.getElementById(id), gedeeld = !!(SUPABASE_URL && SUPABASE_SLEUTEL);
 const WOORD = { droog: ['Droog', 'Dry'], vochtig: ['Vochtig', 'Damp'], nat: ['Nat', 'Wet'] };

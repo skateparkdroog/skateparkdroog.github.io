@@ -191,7 +191,7 @@ export function voorspelSamen({ reeksen, ...rest }) {
   return { stand, verlopen: vs.map(v => v.verloop), gemeld: vs.some(v => v.gemeld && v.stand === stand) };
 }
 
-// Zeven dagen vanaf morgen, elk in ochtend, middag en avond. Per weermodel telt de stand die het langst duurt.
+// Zeven dagen vanaf vandaag, elk in ochtend, middag en avond. Wat vandaag al voorbij is, is null. Na 22 uur begint de week bij morgen. Per weermodel telt de stand die het langst duurt.
 const DEEL = [[8, 12], [12, 17], [17, 22]];
 const langst = k => (k.nat >= k.droog && k.nat >= k.vochtig ? 'nat' : k.vochtig >= k.droog ? 'vochtig' : 'droog');
 export function week(verlopen, nu) {
@@ -203,12 +203,13 @@ export function week(verlopen, nu) {
     for (const v of verloop) {
       if (!klok.has(v.t)) klok.set(v.t, lees(v.t - 1800));
       const { dag, uur } = klok.get(v.t), i = DEEL.findIndex(([a, b]) => uur >= a && uur < b);
-      if (dag <= vandaag || i < 0) continue;
+      if (i < 0) continue;
       if (!dagen.has(dag)) dagen.set(dag, { t: v.t, delen: DEEL.map(tel) });
       if (!eigen.has(dag)) eigen.set(dag, DEEL.map(tel));
       eigen.get(dag)[i][v.stand]++;
     }
-    for (const [dag, delen] of eigen) delen.forEach((k, i) => { if (k.droog + k.vochtig + k.nat > 2) dagen.get(dag).delen[i][langst(k)]++; });
+    // Twee uur van een dagdeel is te weinig om mee te stemmen. Vandaag mag het wel: daar is het begin al voorbij.
+    for (const [dag, delen] of eigen) delen.forEach((k, i) => { if (k.droog + k.vochtig + k.nat > (dag === vandaag ? 0 : 2)) dagen.get(dag).delen[i][langst(k)]++; });
   }
   return [...dagen].sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, 7).map(([, d]) => ({ t: d.t, delen: d.delen.map(k => (k.droog + k.vochtig + k.nat ? stem(k) : null)) }));
 }
